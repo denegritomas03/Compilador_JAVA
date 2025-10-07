@@ -1,0 +1,13 @@
+// Programa de prueba 2
+int x = 5;
+double y;
+long z;
+
+read(y);
+x = 10;
+z = x;
+
+if (x > 7) then
+    write(y);
+else
+    write(z);
