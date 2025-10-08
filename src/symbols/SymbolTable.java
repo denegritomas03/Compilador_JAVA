@@ -5,7 +5,6 @@ import java.util.Map;
 import java.util.Optional;
 
 public class SymbolTable {
-    // LinkedHashMap para mantener orden de inserción (útil para salida)
     private final Map<String, Symbol> table = new LinkedHashMap<>();
 
     public void add(String name, String type, String value, String scope, int line) {
@@ -39,18 +38,13 @@ public class SymbolTable {
             System.out.println("(vacía)");
             return;
         }
-        System.out.printf("%-12s %-8s %-12s %-8s %s%n", "Nombre", "Tipo", "Valor", "Ámbito", "Línea");
-        for (Symbol s : table.values()) {
-            System.out.println(s);
-        }
+        System.out.printf("%-14s %-8s %-12s %-8s %s%n", "Nombre", "Tipo", "Valor", "Ámbito", "Línea");
+        for (Symbol s : table.values()) System.out.println(s);
     }
 
-    // Registro interno
     record Symbol(String name, String type, String value, String scope, int line) {
         public String toString() {
-            return String.format("%-12s %-8s %-12s %-8s línea %d", name, type, value, scope, line);
+            return String.format("%-14s %-8s %-12s %-8s línea %d", name, type, value, scope, line);
         }
     }
 }
-
-

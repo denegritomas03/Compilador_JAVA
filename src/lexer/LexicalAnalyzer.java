@@ -1,6 +1,8 @@
 package lexer;
 
-import java.io.*;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.regex.*;
 
@@ -8,93 +10,127 @@ public class LexicalAnalyzer {
     private List<Token> tokens = new ArrayList<>();
     private int line = 1;
 
-    // Palabras reservadas
     private static final Set<String> reserved = Set.of(
-            "if", "then", "else", "while", "break", "read", "write", "long", "double", "true", "false"
+            "if", "then", "else", "while", "break", "read", "write", "long", "double", "int", "true", "false"
     );
 
     public List<Token> analyze(String source) {
         String[] lines = source.split("\n");
-        int column;
-
         for (String l : lines) {
-            column = 1;
-
-            // Eliminar comentarios tipo //
-            if (l.contains("//")) {
-                l = l.substring(0, l.indexOf("//"));
-            }
-
-            // Ignorar comentarios multilinea (/* ... */)
-            l = l.replaceAll("/\\*.*?\\*/", "");
-
-            // Separar por espacios y símbolos
-            Matcher matcher = Pattern.compile(
-                    "[a-zA-Z_][a-zA-Z0-9_]*|\\d+\\.\\d+|\\d+|==|!=|<=|>=|[+\\-*/=;(){}<>]|\"[^\"]*\""
-            ).matcher(l);
-
-            while (matcher.find()) {
-                String word = matcher.group();
-                Token token = classify(word, line, matcher.start() + 1);
-                tokens.add(token);
-            }
-
+            processLine(l);
             line++;
         }
-
         tokens.add(new Token(TokenType.EOF, "EOF", line, 0));
         return tokens;
     }
 
-    private Token classify(String word, int line, int column) {
+    private void processLine(String lineText) {
+        int i = 0;
+        int col = 1;
+        while (i < lineText.length()) {
+            char c = lineText.charAt(i);
 
-        // 🔹 1. Palabras reservadas
-        switch (word) {
-            case "int":
-                return new Token(TokenType.INT, word, line, column);
-            case "long":
-                return new Token(TokenType.LONG, word, line, column);
-            case "double":
-                return new Token(TokenType.DOUBLE, word, line, column);
-            case "if":
-                return new Token(TokenType.IF, word, line, column);
-            case "then":
-                return new Token(TokenType.THEN, word, line, column);
-            case "else":
-                return new Token(TokenType.ELSE, word, line, column);
-            case "read":
-                return new Token(TokenType.READ, word, line, column);
-            case "write":
-                return new Token(TokenType.WRITE, word, line, column);
+            // Ignorar espacios
+            if (Character.isWhitespace(c)) { i++; col++; continue; }
+
+            // Comentarios de línea
+            if (c == '/' && i + 1 < lineText.length() && lineText.charAt(i + 1) == '/') break;
+
+            // Comentarios multilínea
+            if (c == '/' && i + 1 < lineText.length() && lineText.charAt(i + 1) == '*') {
+                int end = lineText.indexOf("*/", i + 2);
+                if (end == -1) {
+                    tokens.add(new Token(TokenType.ERROR, "Comentario sin cierre", line, col));
+                    return;
+                } else {
+                    i = end + 2; col += (end - i); continue;
+                }
+            }
+
+            // Cadenas "texto"
+            if (c == '"') {
+                int end = lineText.indexOf('"', i + 1);
+                if (end == -1) {
+                    tokens.add(new Token(TokenType.ERROR, "Cadena sin cierre", line, col));
+                    return;
+                } else {
+                    String text = lineText.substring(i + 1, end);
+                    tokens.add(new Token(TokenType.STRING_CONST, text, line, col));
+                    i = end + 1; col += text.length() + 2; continue;
+                }
+            }
+
+            // Operadores relacionales (>=, <=, ==, !=, >, <)
+            if (i + 1 < lineText.length()) {
+                String two = lineText.substring(i, i + 2);
+                switch (two) {
+                    case ">=": tokens.add(new Token(TokenType.GE, ">=", line, col)); i += 2; col += 2; continue;
+                    case "<=": tokens.add(new Token(TokenType.LE, "<=", line, col)); i += 2; col += 2; continue;
+                    case "==": tokens.add(new Token(TokenType.EQ, "==", line, col)); i += 2; col += 2; continue;
+                    case "!=": tokens.add(new Token(TokenType.NE, "!=", line, col)); i += 2; col += 2; continue;
+                    case "&&": tokens.add(new Token(TokenType.AND, "&&", line, col)); i += 2; col += 2; continue;
+                    case "||": tokens.add(new Token(TokenType.OR, "||", line, col)); i += 2; col += 2; continue;
+                }
+            }
+
+            // Operadores simples
+            switch (c) {
+                case '>': tokens.add(new Token(TokenType.GT, ">", line, col)); i++; col++; continue;
+                case '<': tokens.add(new Token(TokenType.LT, "<", line, col)); i++; col++; continue;
+                case '=': tokens.add(new Token(TokenType.ASSIGN, "=", line, col)); i++; col++; continue;
+                case '+': tokens.add(new Token(TokenType.PLUS, "+", line, col)); i++; col++; continue;
+                case '-': tokens.add(new Token(TokenType.MINUS, "-", line, col)); i++; col++; continue;
+                case '*': tokens.add(new Token(TokenType.MULT, "*", line, col)); i++; col++; continue;
+                case '/': tokens.add(new Token(TokenType.DIV, "/", line, col)); i++; col++; continue;
+                case '(': tokens.add(new Token(TokenType.LPAREN, "(", line, col)); i++; col++; continue;
+                case ')': tokens.add(new Token(TokenType.RPAREN, ")", line, col)); i++; col++; continue;
+                case '{': tokens.add(new Token(TokenType.LBRACE, "{", line, col)); i++; col++; continue;
+                case '}': tokens.add(new Token(TokenType.RBRACE, "}", line, col)); i++; col++; continue;
+                case ';': tokens.add(new Token(TokenType.SEMICOLON, ";", line, col)); i++; col++; continue;
+                case ',': tokens.add(new Token(TokenType.COMMA, ",", line, col)); i++; col++; continue;
+            }
+
+            // Números
+            if (Character.isDigit(c)) {
+                int start = i;
+                while (i < lineText.length() && (Character.isDigit(lineText.charAt(i)) || lineText.charAt(i) == '.')) i++;
+                String num = lineText.substring(start, i);
+                if (num.contains(".")) tokens.add(new Token(TokenType.DOUBLE_CONST, num, line, col));
+                else tokens.add(new Token(TokenType.INT_CONST, num, line, col));
+                col += num.length(); continue;
+            }
+
+            // Identificadores o palabras reservadas
+            if (Character.isLetter(c) || c == '_') {
+                int start = i;
+                while (i < lineText.length() && (Character.isLetterOrDigit(lineText.charAt(i)) || lineText.charAt(i) == '_')) i++;
+                String word = lineText.substring(start, i);
+                if (reserved.contains(word)) {
+                    TokenType type = switch (word) {
+                        case "true", "false" -> TokenType.BOOLEAN_CONST;
+                        case "if" -> TokenType.IF;
+                        case "then" -> TokenType.THEN;
+                        case "else" -> TokenType.ELSE;
+                        case "while" -> TokenType.WHILE;
+                        case "break" -> TokenType.BREAK;
+                        case "read" -> TokenType.READ;
+                        case "write" -> TokenType.WRITE;
+                        case "long" -> TokenType.LONG;
+                        case "double" -> TokenType.DOUBLE;
+                        case "int" -> TokenType.INT;
+                        default -> TokenType.ERROR;
+                    };
+                    tokens.add(new Token(type, word, line, col));
+                } else {
+                    tokens.add(new Token(TokenType.IDENTIFIER, word, line, col));
+                }
+                col += word.length();
+                continue;
+            }
+
+            // Si nada coincide
+            tokens.add(new Token(TokenType.ERROR, String.valueOf(c), line, col));
+            i++; col++;
         }
-
-        // 🔹 2. Identificadores válidos
-        if (word.matches("[_a-zA-Z][_a-zA-Z0-9]*"))
-            return new Token(TokenType.IDENTIFIER, word, line, column);
-
-        // 🔹 3. Constantes numéricas
-        if (word.matches("\\d+"))
-            return new Token(TokenType.INT_CONST, word, line, column);
-        if (word.matches("\\d+\\.\\d+"))
-            return new Token(TokenType.DOUBLE_CONST, word, line, column);
-
-        switch (word) {
-            case "+": return new Token(TokenType.PLUS, "+", line, column);
-            case "-": return new Token(TokenType.MINUS, "-", line, column);
-            case "*": return new Token(TokenType.MULT, "*", line, column);
-            case "/": return new Token(TokenType.DIV, "/", line, column);
-            case "=": return new Token(TokenType.ASSIGN, "=", line, column);
-            case ";": return new Token(TokenType.SEMICOLON, ";", line, column);
-            case "(": return new Token(TokenType.LPAREN, "(", line, column);
-            case ")": return new Token(TokenType.RPAREN, ")", line, column);
-            case "{": return new Token(TokenType.LBRACE, "{", line, column);
-            case "}": return new Token(TokenType.RBRACE, "}", line, column);
-            case ">": return new Token(TokenType.GT, ">", line, column);
-            case "<": return new Token(TokenType.LT, "<", line, column);
-        }
-
-        // 🔹 5. Si nada coincide → error léxico
-        return new Token(TokenType.ERROR, word, line, column);
-
     }
 }

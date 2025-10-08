@@ -1,13 +1,21 @@
-// Programa de prueba 2
-int x = 5;
-double y;
-long z;
+/* Ejemplo de programa 7 - Evaluación de rendimiento con operadores lógicos */
+int horas = 45;
+double sueldoBase = 1500.0;
+double bono = 0.0;
+double total = 0.0;
+long antiguedad = 8;
 
-read(y);
-x = 10;
-z = x;
-
-if (x > 7) then
-    write(y);
+if ((horas > 40 && antiguedad >= 5) || sueldoBase > 2000.0) then
+    bono = sueldoBase * 0.25;
 else
-    write(z);
+    if (horas > 30 && antiguedad >= 3) then
+        bono = sueldoBase * 0.15;
+    else
+        bono = sueldoBase * 0.1;
+
+total = sueldoBase + bono;
+
+if ((total < 2000.0)) then
+    write(total);
+else
+    write(bono);

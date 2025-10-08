@@ -1,7 +1,9 @@
 import lexer.*;
 import parser.*;
 import symbols.*;
-import java.nio.file.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 
 public class Main {
     public static void main(String[] args) throws Exception {
@@ -10,19 +12,25 @@ public class Main {
         String source = Files.readString(Path.of("test/programa.txt"));
 
         LexicalAnalyzer lexer = new LexicalAnalyzer();
-        var tokens = lexer.analyze(source);
+        List<Token> tokens = lexer.analyze(source);
 
         System.out.println("🔹 TOKENS DETECTADOS:");
-        tokens.forEach(System.out::println);
+        for (Token t : tokens) System.out.println(t);
 
         SymbolTable table = new SymbolTable();
 
         System.out.println("\n🔍 Iniciando análisis sintáctico...");
         SyntaxAnalyzer parser = new SyntaxAnalyzer(tokens, table);
-        parser.parse();
-        table.print();
+        try {
+            parser.parse();
+        } catch (RuntimeException e) {
+            System.err.println(e.getMessage());
+            System.out.println("\n📋 Tabla de Símbolos (parcial):");
+            table.print();
+            return;
+        }
 
+        table.print();
         System.out.println("\n✅ Compilación finalizada correctamente.");
     }
 }
-

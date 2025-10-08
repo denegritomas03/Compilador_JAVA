@@ -6,7 +6,7 @@ import java.util.List;
 
 public class SyntaxAnalyzer {
     private final List<Token> tokens;
-    private int index = 0;
+    private int idx = 0;
     private final SymbolTable table;
 
     public SyntaxAnalyzer(List<Token> tokens, SymbolTable table) {
@@ -24,84 +24,85 @@ public class SyntaxAnalyzer {
     private void statement() {
         Token t = current();
         switch (t.type) {
-            case INT:
-            case LONG:
-            case DOUBLE:
-                declaration();
-                break;
-            case IDENTIFIER:
-                assignment();
-                break;
-            case READ:
-            case WRITE:
-                io();
-                break;
-            case IF:
-                control();
-                break;
-            default:
-                error("Declaración o sentencia inválida");
+            case LONG, DOUBLE, INT -> declaration();
+            case IDENTIFIER -> assignment();
+            case READ, WRITE -> io();
+            case IF -> control();
+            case WHILE -> whileStmt();
+            case BREAK -> {
+                advance(); // break
+                expect(TokenType.SEMICOLON);
+            }
+            case LBRACE -> block();
+            default -> error("Declaración o sentencia inválida");
         }
     }
 
-    // declaration -> (INT|LONG|DOUBLE) IDENTIFIER ( = expression )? ;
+    // declaration -> (LONG|DOUBLE|INT) declarator_list ;
+    // declarator_list -> declarator ( , declarator )*
+    // declarator -> IDENTIFIER ( = expression )?
     private void declaration() {
-        Token typeToken = current(); // token tipo
-        advance(); // consumimos tipo
-        Token idToken = expect(TokenType.IDENTIFIER); // obtenemos identificador
+        Token typeTok = current(); advance(); // tipo
+        String typeLex = typeTok.lexeme;
 
+        Token id = expect(TokenType.IDENTIFIER);
         String initValue = "-";
         if (current().type == TokenType.ASSIGN) {
-            advance(); // =
-            // Si la expresión es un literal simple, capturamos su lexema para mostrar en la tabla.
+            advance();
             initValue = parseExpressionForValue();
         }
+        table.add(id.lexeme, typeLex, initValue, "global", id.line);
 
-        table.add(idToken.lexeme, typeToken.lexeme, initValue, "global", idToken.line);
+        while (current().type == TokenType.COMMA) {
+            advance(); // ,
+            Token id2 = expect(TokenType.IDENTIFIER);
+            String init2 = "-";
+            if (current().type == TokenType.ASSIGN) {
+                advance();
+                init2 = parseExpressionForValue();
+            }
+            table.add(id2.lexeme, typeLex, init2, "global", id2.line);
+        }
+
         expect(TokenType.SEMICOLON);
     }
 
     // assignment -> IDENTIFIER = expression ;
     private void assignment() {
-        Token idToken = current();
-        if (!table.contains(idToken.lexeme)) {
-            System.err.println("⚠️ Variable '" + idToken.lexeme + "' no declarada antes de su uso (línea " + idToken.line + ")");
+        Token id = current();
+        if (!table.contains(id.lexeme)) {
+            System.err.println("⚠️ Variable '" + id.lexeme + "' no declarada antes de su uso (línea " + id.line + ")");
         }
-        advance(); // identificador
+        advance(); // id
         expect(TokenType.ASSIGN);
-
-        String value = "-";
-        if (current().type == TokenType.INT_CONST || current().type == TokenType.DOUBLE_CONST) {
-            value = current().lexeme;
-            advance();
-        } else {
-            expression(); // consume la expresión aunque no calculemos valor
-        }
-
+        String value = parseExpressionForValue(); // try to get literal if simple
         expect(TokenType.SEMICOLON);
-        table.update(idToken.lexeme, value);
+        table.update(id.lexeme, value);
     }
 
-    // io -> read(write) ( IDENTIFIER ) ;
+    // io -> read ( IDENTIFIER ) ; | write ( expression ) ;
     private void io() {
-        Token ioToken = current();
-        advance(); // read/write
+        Token ioTok = current();
+        advance();
         expect(TokenType.LPAREN);
-        Token id = expect(TokenType.IDENTIFIER);
-        expect(TokenType.RPAREN);
-        expect(TokenType.SEMICOLON);
-
-        // Si es read, valor desconocido; si es write, no cambiamos la tabla.
-        if (ioToken.type == TokenType.READ) {
-            table.update(id.lexeme, "-");
+        if (ioTok.type == TokenType.READ) {
+            Token id = expect(TokenType.IDENTIFIER);
+            expect(TokenType.RPAREN);
+            expect(TokenType.SEMICOLON);
+            table.update(id.lexeme, "-"); // value unknown after read
+        } else {
+            // write(expression)
+            parseExpression();
+            expect(TokenType.RPAREN);
+            expect(TokenType.SEMICOLON);
         }
     }
 
-    // control -> if ( condition ) then statement else statement
+    // if control
     private void control() {
         advance(); // if
         expect(TokenType.LPAREN);
-        condition();
+        parseCondition();
         expect(TokenType.RPAREN);
         expect(TokenType.THEN);
         statement();
@@ -109,66 +110,131 @@ public class SyntaxAnalyzer {
         statement();
     }
 
-    private void condition() {
-        expect(TokenType.IDENTIFIER);
-        expectOneOf(TokenType.GT, TokenType.LT, TokenType.GE, TokenType.LE, TokenType.EQ, TokenType.NEQ);
-        if (current().type == TokenType.INT_CONST || current().type == TokenType.DOUBLE_CONST || current().type == TokenType.IDENTIFIER) {
+    // while ( cond ) { statements }
+    private void whileStmt() {
+        advance(); // while
+        expect(TokenType.LPAREN);
+        parseCondition();
+        expect(TokenType.RPAREN);
+        block();
+    }
+
+    private void block() {
+        expect(TokenType.LBRACE);
+        while (current().type != TokenType.RBRACE && current().type != TokenType.EOF) {
+            statement();
+        }
+        expect(TokenType.RBRACE);
+    }
+
+    // parseCondition -> handles || and &&
+    private void parseCondition() {
+        parseOr();
+    }
+
+    private void parseOr() {
+        parseAnd();
+        while (current().type == TokenType.OR) {
             advance();
-        } else {
-            error("Se esperaba un valor o identificador en la condición");
+            parseAnd();
         }
     }
 
-    // ----------------- Expresiones (simple, para parsing) -----------------
-    // parseExpressionForValue intenta devolver un valor simple (si la expr empieza por un literal).
+    private void parseAnd() {
+        parseNot();
+        while (current().type == TokenType.AND) {
+            advance();
+            parseNot();
+        }
+    }
+
+    private void parseNot() {
+        if (current().type == TokenType.NOT) {
+            advance();
+            parseNot();
+            return;
+        }
+        parseComparison();
+    }
+
+    private void parseComparison() {
+        // comparison could be ( expression relop expression ) or parenthesized condition/expression
+        if (current().type == TokenType.LPAREN) {
+            // could be nested condition or grouped expr
+            advance();
+            // decide whether it's a condition or arithmetic expression by peeking for relational/logical tokens
+            int saveIdx = idx;
+            try {
+                parseCondition(); // try parse as condition
+            } catch (RuntimeException e) {
+                // restore and try expression
+                idx = saveIdx;
+                parseExpression();
+            }
+            expect(TokenType.RPAREN);
+            return;
+        }
+
+        // expression (relop expression)
+        parseExpression();
+        if (isRelOp(current().type)) {
+            advance();
+            parseExpression();
+        } else {
+            // standalone expression is allowed in some contexts
+        }
+    }
+
+    private boolean isRelOp(TokenType t) {
+        return switch (t) {
+            case GT, LT, GE, LE, EQ, NE -> true;
+            default -> false;
+        };
+    }
+
+    // ----------------- Arithmetic expression parser (precedence) -----------------
+    // parseExpression -> term ( (+|-) term )*
+    private void parseExpression() {
+        parseTerm();
+        while (current().type == TokenType.PLUS || current().type == TokenType.MINUS) {
+            advance();
+            parseTerm();
+        }
+    }
+
+    private void parseTerm() {
+        parseFactor();
+        while (current().type == TokenType.MULT || current().type == TokenType.DIV) {
+            advance();
+            parseFactor();
+        }
+    }
+
+    private void parseFactor() {
+        Token t = current();
+        switch (t.type) {
+            case INT_CONST, DOUBLE_CONST, IDENTIFIER -> advance();
+            case LPAREN -> { advance(); parseExpression(); expect(TokenType.RPAREN); }
+            case MINUS -> { advance(); parseFactor(); } // unary minus
+            default -> error("Expresión inválida en factor: " + t.lexeme);
+        }
+    }
+
+    // Helper: try to parse expression and return a simple literal value if the expression is a single literal
     private String parseExpressionForValue() {
-        if (current().type == TokenType.INT_CONST || current().type == TokenType.DOUBLE_CONST) {
-            String v = current().lexeme;
+        Token t = current();
+        if (t.type == TokenType.INT_CONST || t.type == TokenType.DOUBLE_CONST || t.type == TokenType.STRING_CONST || t.type == TokenType.BOOLEAN_CONST) {
+            String v = t.lexeme;
             advance();
             return v;
         } else {
-            // Consumir la expresión (no calcular), para que el parser avance correctamente.
-            expression();
+            // otherwise consume a full expression (don't compute), return "-"
+            parseExpression();
             return "-";
         }
     }
 
-    private void expression() {
-        term();
-        while (current().type == TokenType.PLUS || current().type == TokenType.MINUS) {
-            advance();
-            term();
-        }
-    }
-
-    private void term() {
-        factor();
-        while (current().type == TokenType.MULT || current().type == TokenType.DIV) {
-            advance();
-            factor();
-        }
-    }
-
-    private void factor() {
-        Token t = current();
-        switch (t.type) {
-            case IDENTIFIER:
-            case INT_CONST:
-            case DOUBLE_CONST:
-                advance();
-                break;
-            case LPAREN:
-                advance();
-                expression();
-                expect(TokenType.RPAREN);
-                break;
-            default:
-                error("Expresión inválida");
-        }
-    }
-    // ----------------------------------------------------------------------
-
-    // helpers
+    // ----------------- helpers -----------------
     private Token expect(TokenType expected) {
         Token t = current();
         if (t.type == expected) {
@@ -176,26 +242,16 @@ public class SyntaxAnalyzer {
             return t;
         } else {
             error("Se esperaba " + expected + " pero se encontró " + t.lexeme);
-            return null; // unreachable (error lanza excepción), pero satisface compilador
+            return null; // unreachable
         }
-    }
-
-    private void expectOneOf(TokenType... options) {
-        for (TokenType opt : options) {
-            if (current().type == opt) {
-                advance();
-                return;
-            }
-        }
-        error("Operador de comparación inválido");
     }
 
     private void advance() {
-        if (index < tokens.size() - 1) index++;
+        if (idx < tokens.size() - 1) idx++;
     }
 
     private Token current() {
-        return tokens.get(index);
+        return tokens.get(idx);
     }
 
     private void error(String msg) {

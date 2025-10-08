@@ -1,7 +1,6 @@
 package lexer;
 
 public class Token {
-
     public final TokenType type;
     public final String lexeme;
     public final int line;
@@ -16,7 +15,7 @@ public class Token {
 
     @Override
     public String toString() {
-        return "[" + line + ":" + column +"] " + type + " -> " + lexeme;
+        return "[" + line + ":" + column + "] " + type + " -> " + lexeme;
     }
-
 }
+
