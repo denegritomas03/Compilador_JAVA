@@ -1,21 +1,126 @@
-/* Ejemplo de programa 7 - Evaluación de rendimiento con operadores lógicos */
-int horas = 45;
-double sueldoBase = 1500.0;
-double bono = 0.0;
-double total = 0.0;
-long antiguedad = 8;
+/* ===========================================================
+   🧩 PRUEBA COMPLETA DEL COMPILADOR
+   Incluye:
+   - Comentarios anidados
+   - Función main()
+   - Procedures con y sin parámetros
+   - Tipos compatibles (long, double)
+   - Constantes booleanas (true, false)
+   - Constantes de cadena "texto"
+   - Errores léxicos y semánticos
+   - Validación de expresiones booleanas en if/while
+   - Comentarios dentro de cadenas
+   =========================================================== */
 
-if ((horas > 40 && antiguedad >= 5) || sueldoBase > 2000.0) then
-    bono = sueldoBase * 0.25;
-else
-    if (horas > 30 && antiguedad >= 3) then
-        bono = sueldoBase * 0.15;
+/* Comentario externo de prueba
+   /* comentario anidado interno */
+   Fin del comentario externo */
+
+main() {
+    int horas = 45;
+    double sueldoBase = 1500.0;
+    double bono = 0.0;
+    double total = 0.0;
+    long antiguedad = 8;
+
+    if ((horas > 40 && antiguedad >= 5) || sueldoBase > 2000.0) then
+        bono = sueldoBase * 0.25;
     else
-        bono = sueldoBase * 0.1;
+        if (horas > 30 && antiguedad >= 3) then
+            bono = sueldoBase * 0.15;
+        else
+            bono = sueldoBase * 0.1;
 
-total = sueldoBase + bono;
+    total = sueldoBase + bono;
 
-if ((total < 2000.0)) then
-    write(total);
-else
-    write(bono);
+    // Prueba de tipos compatibles
+    long baseEntera = 1000;
+    double baseDecimal = 2.5;
+    baseDecimal = baseEntera;   // ✅ compatible
+    baseEntera = baseDecimal;   // ⚠️ debe dar error semántico (double → long)
+
+    // Prueba de variable no declarada
+    totalGeneral = total + 10;  // ⚠️ debería avisar variable no declarada
+
+    if ((total < 2000.0)) then
+        write(total);
+    else
+        write(bono);
+
+    // Prueba de constantes booleanas
+    bool resultadoPrueba;
+    resultadoPrueba = true;
+    if (resultadoPrueba == false) then
+        write("Resultado falso");
+    else
+        write("Resultado verdadero");
+
+    // Prueba de string y concatenación
+    write("Empleado: Juan Pérez");
+    write("Sueldo Base: " + sueldoBase);
+
+    // Prueba de error léxico deliberado
+    @variableInvalida = 123; // ⚠️ símbolo no reconocido
+    write("Fin del programa");
+
+    // ======================================================
+    // NUEVAS PRUEBAS DE VALIDACIÓN DE CONDICIONES BOOLEANAS
+    // ======================================================
+
+    // ⚠️ Caso 1: condición no booleana en IF
+    if (5) then
+        write("Esto debería dar error semántico (int en if)");
+
+    // ⚠️ Caso 2: condición no booleana en WHILE
+    while (total) {
+        write("Esto debería dar error semántico (double en while)");
+    }
+
+    // ✅ Caso 3: condición válida en WHILE
+    while (resultadoPrueba == true) {
+        write("Iterando correctamente...");
+    }
+
+    // ======================================================
+    // NUEVAS PRUEBAS DE COMENTARIOS Y CADENAS
+    // ======================================================
+
+    // ✅ Comentario de una línea válido
+    // Esto es un comentario simple
+
+    /* ✅ Comentario multilínea válido */
+    /* Este comentario
+       abarca varias líneas
+       y termina correctamente */
+
+    /* ✅ Comentario anidado */
+    /* externo
+       /* interno */
+    fin del externo */
+
+    // ⚠️ Comentario sin cierre (debe lanzar error léxico)
+    /* Esto nunca se cierra...
+
+    // ✅ Comentario dentro de una cadena (no debe interpretarse como comentario)
+    write("Texto dentro de comillas /* no es comentario */ ni genera error");
+}
+
+/* Función adicional de prueba */
+procedure auxiliar() {
+    long a = 10;
+    double b = 5.5;
+    double c = a + b;   // ✅ combinación válida long + double → double
+    write(c);
+}
+
+/* Procedimiento con parámetros */
+procedure calcularBono(long horas, double sueldo) {
+    double resultado = 0.0;
+
+    if (horas > 40) then
+        resultado = sueldo * 0.2;
+    else
+        resultado = sueldo * 0.1;
+
+    write(resultado);
+}

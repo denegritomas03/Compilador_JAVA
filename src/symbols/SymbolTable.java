@@ -1,10 +1,12 @@
 package symbols;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
 public class SymbolTable {
+
     private final Map<String, Symbol> table = new LinkedHashMap<>();
 
     public void add(String name, String type, String value, String scope, int line) {
@@ -34,17 +36,36 @@ public class SymbolTable {
 
     public void print() {
         System.out.println("\n📋 Tabla de Símbolos:");
-        if (table.isEmpty()) {
-            System.out.println("(vacía)");
-            return;
-        }
-        System.out.printf("%-14s %-8s %-12s %-8s %s%n", "Nombre", "Tipo", "Valor", "Ámbito", "Línea");
-        for (Symbol s : table.values()) System.out.println(s);
+        System.out.printf("%-15s %-8s %-12s %-12s %-6s%n", "Nombre", "Tipo", "Valor", "Ámbito", "Línea");
+
+        table.values().stream()
+                .sorted(Comparator
+                        .comparing(Symbol::scope)
+                        .thenComparing(Symbol::name))
+                .forEach(s -> System.out.printf(
+                "%-15s %-8s %-12s %-12s línea %-6d%n",
+                s.name(), s.type(), s.value(), s.scope(), s.line()
+        ));
     }
 
-    record Symbol(String name, String type, String value, String scope, int line) {
+    public record Symbol(String name, String type, String value, String scope, int line) {
+
+        @Override
         public String toString() {
             return String.format("%-14s %-8s %-12s %-8s línea %d", name, type, value, scope, line);
         }
+    }
+
+    public boolean areTypesCompatible(String t1, String t2) {
+        if (t1.equals(t2)) {
+            return true;
+        }
+        if (t1.equals("int") && (t2.equals("long") || t2.equals("double"))) {
+            return true;
+        }
+        if (t1.equals("long") && t2.equals("double")) {
+            return true;
+        }
+        return false;
     }
 }
